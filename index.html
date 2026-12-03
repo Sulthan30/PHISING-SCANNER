@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhishScope – Analyzer URL Phishing (rule-based, offline)</title>
+<style>
+:root{--bg:#e9edf0;--ink:#14202b;--mute:#566574;--panel:#fff;--line:#c9d2da;--pri:#0f5c63;--priInk:#fff;--ok:#2f7d5b;--warn:#a96a0c;--bad:#c2410c;--crit:#b4232c;--chip:#dde4ea}
+@media (prefers-color-scheme:dark){:root{--bg:#0f161c;--ink:#e6edf2;--mute:#8fa1b0;--panel:#172029;--line:#2a3844;--pri:#3fb8c2;--priInk:#06242a;--ok:#4cc38a;--warn:#e0a63a;--bad:#f0793f;--crit:#ff6b74;--chip:#22303b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 56px}
+h1{font-size:1.7rem;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 20px;max-width:62ch}
+textarea{width:100%;min-height:104px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{font:inherit;font-size:.92rem;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--pri);color:var(--priInk);border-color:var(--pri);font-weight:600}
+button.chip{background:var(--chip);border-color:transparent;font:12.5px ui-monospace,Menlo,Consolas,monospace;padding:4px 9px}
+.hint{font-size:.85rem;color:var(--mute)}
+#sum{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:22px 0 10px}
+.tag{padding:2px 10px;border-radius:99px;font-size:.82rem;font-weight:600;border:1px solid currentColor}
+.t-ok{color:var(--ok)}.t-low{color:var(--ok)}.t-warn{color:var(--warn)}.t-bad{color:var(--bad)}.t-crit{color:var(--crit)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin:0 0 10px}
+summary{display:flex;gap:10px;align-items:center;padding:12px 14px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary .u{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:13.5px ui-monospace,Menlo,Consolas,monospace}
+summary .sc{font-weight:700;min-width:2.4em;text-align:right}
+.body{padding:2px 14px 16px;border-top:1px solid var(--line)}
+.anat{font:14px/1.9 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;padding:12px 0 4px}
+.anat .s{color:var(--mute)}.anat .d{color:var(--mute)}
+.anat .r{color:var(--ink);font-weight:700;background:color-mix(in srgb,var(--pri) 22%,transparent);border-bottom:3px solid var(--pri);padding:1px 2px}
+.anat .x{color:var(--crit);font-weight:700;text-decoration:underline wavy}
+.anat .p{color:var(--ink)}
+.leg{font-size:.8rem;color:var(--mute);margin:0 0 10px}
+.gauge{height:10px;border-radius:5px;background:var(--chip);overflow:hidden;margin:6px 0 14px}
+.gauge i{display:block;height:100%}
+ul.f{list-style:none;margin:0;padding:0}
+ul.f li{display:grid;grid-template-columns:3.4em 1fr;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+ul.f li:first-child{border-top:0}
+.pts{font-weight:700;text-align:right}
+.ft{font-weight:600}.fd{color:var(--mute);font-size:.92rem}
+.ioc{display:flex;gap:8px;align-items:center;margin-top:12px;font:13px ui-monospace,Menlo,Consolas,monospace;flex-wrap:wrap}
+.ioc code{background:var(--chip);padding:3px 8px;border-radius:4px;word-break:break-all}
+.err{color:var(--crit);padding:12px 14px}
+footer{margin-top:32px;color:var(--mute);font-size:.85rem;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>PhishScope</h1>
+<p class="sub">Analyzer URL phishing berbasis aturan (rule-based). Fokus brand Indonesia. Semua analisis jalan di browser, tidak ada request ke URL yang dicek.</p>
+
+<label for="in" class="hint">Satu URL per baris (maks 200). Jangan buka link mencurigakan, cukup tempel di sini.</label>
+<textarea id="in" spellcheck="false" placeholder="http://klikbca-verifikasi.xyz/login"></textarea>
+<div class="row">
+  <button class="pri" id="go">Analisis</button>
+  <button id="clr">Bersihkan</button>
+  <button id="ej">Ekspor JSON</button>
+  <button id="ec">Ekspor CSV</button>
+</div>
+<div class="row" id="ex" aria-label="Contoh URL"></div>
+
+<div id="sum" aria-live="polite"></div>
+<div id="out"></div>
+
+<footer>Hasil bersifat heuristik, bukan vonis. Skor rendah tidak menjamin aman; skor tinggi tidak selalu jahat. Untuk verifikasi lanjut pakai Google Safe Browsing, VirusTotal, atau urlscan.io. Untuk penggunaan defensif dan edukasi.</footer>
+</main>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Data ---------- */
+const AFF=['klik','my','m','e','i','ib','mobile','mbanking','internet','online','net','bank','pay','id','app','web','cs','care','info','official','resmi','wa','ku','indonesia'];
+const BRANDS=[
+ {k:'bca',n:'BCA',d:['bca.co.id','klikbca.com','mybca.id']},
+ {k:'bri',n:'BRI',d:['bri.co.id','brimo.bri.co.id']},
+ {k:'bni',n:'BNI',d:['bni.co.id']},
+ {k:'mandiri',n:'Mandiri',d:['bankmandiri.co.id','mandiri.co.id','livin.id']},
+ {k:'cimb',n:'CIMB Niaga',d:['cimbniaga.co.id']},
+ {k:'btn',n:'BTN',d:['btn.co.id']},
+ {k:'jago',n:'Bank Jago',d:['jago.com']},
+ {k:'shopee',n:'Shopee',d:['shopee.co.id','shopee.com','shopee.sg']},
+ {k:'tokopedia',n:'Tokopedia',d:['tokopedia.com']},
+ {k:'lazada',n:'Lazada',d:['lazada.co.id','lazada.com']},
+ {k:'bukalapak',n:'Bukalapak',d:['bukalapak.com']},
+ {k:'gojek',n:'Gojek',d:['gojek.com','gojek.co.id']},
+ {k:'gopay',n:'GoPay',d:['gopay.co.id','gopay.com']},
+ {k:'grab',n:'Grab',d:['grab.com']},
+ {k:'dana',n:'DANA',d:['dana.id']},
+ {k:'ovo',n:'OVO',d:['ovo.id']},
+ {k:'linkaja',n:'LinkAja',d:['linkaja.id']},
+ {k:'jne',n:'JNE',d:['jne.co.id']},
+ {k:'jnt',n:'J&T Express',d:['jet.co.id','jtexpress.co.id']},
+ {k:'sicepat',n:'SiCepat',d:['sicepat.com']},
+ {k:'anteraja',n:'AnterAja',d:['anteraja.id']},
+ {k:'posindonesia',n:'Pos Indonesia',d:['posindonesia.co.id']},
+ {k:'tiki',n:'TIKI',d:['tiki.id']},
+ {k:'telkomsel',n:'Telkomsel',d:['telkomsel.com']},
+ {k:'indosat',n:'Indosat',d:['indosatooredoo.com','ioh.co.id']},
+ {k:'bpjs',n:'BPJS',d:['bpjs-kesehatan.go.id','bpjsketenagakerjaan.go.id']},
+ {k:'pajak',n:'DJP Pajak',d:['pajak.go.id']},
+ {k:'google',n:'Google',d:['google.com','google.co.id','gmail.com','youtube.com']},
+ {k:'microsoft',n:'Microsoft',d:['microsoft.com','live.com','office.com','outlook.com','microsoftonline.com']},
+ {k:'apple',n:'Apple',d:['apple.com','icloud.com']},
+ {k:'paypal',n:'PayPal',d:['paypal.com','paypal.me']},
+ {k:'facebook',n:'Facebook',d:['facebook.com','fb.com']},
+ {k:'instagram',n:'Instagram',d:['instagram.com']},
+ {k:'whatsapp',n:'WhatsApp',d:['whatsapp.com','wa.me']},
+ {k:'netflix',n:'Netflix',d:['netflix.com']},
+ {k:'amazon',n:'Amazon',d:['amazon.com']},
+ {k:'binance',n:'Binance',d:['binance.com']},
+ {k:'tiktok',n:'TikTok',d:['tiktok.com']}
+];
+const MULTI=new Set(['co.id','or.id','go.id','ac.id','sch.id','web.id','my.id','biz.id','desa.id','mil.id','net.id','com.au','co.uk','org.uk','co.jp','com.sg','com.my','co.in','com.br']);
+const TLD_HI=new Set(['xyz','top','click','icu','cyou','buzz','cfd','sbs','rest','monster','tk','ml','ga','cf','gq','zip','mov','loan','work','bid','win','kim','men','date','download','stream','gdn']);
+const TLD_MID=new Set(['site','online','shop','store','info','live','link','club','vip','pw','cc','ws','one','life','today','website','space','fun']);
+const SHORT=new Set(['bit.ly','tinyurl.com','t.co','s.id','cutt.ly','rebrand.ly','is.gd','shorturl.at','tiny.cc','ow.ly','bitly.ws','rb.gy','t.ly','goo.gl','lnkd.in','shorturl.asia','l.wl.co','v.gd']);
+const FREEHOST=['pages.dev','workers.dev','vercel.app','netlify.app','github.io','blogspot.com','weebly.com','wixsite.com','firebaseapp.com','web.app','glitch.me','ngrok-free.app','ngrok.io','trycloudflare.com','000webhostapp.com','herokuapp.com','godaddysites.com','duckdns.org','my.id','weebly.com','webflow.io','framer.website','carrd.co','notion.site','google.com/forms'];
+const KW=['login','signin','sign-in','verify','verifikasi','update','secure','account','akun','confirm','konfirmasi','wallet','banking','klaim','claim','undian','hadiah','giveaway','bonus','promo','blokir','suspend','otp','token','password','kata-sandi','bantuan','helpdesk','resi','paket','tracking','undangan','tagihan','invoice','refund','pemenang','lelang','validasi','aktivasi','limit'];
+const CYR={'а':'a','е':'e','о':'o','р':'p','с':'c','х':'x','у':'y','і':'i','ӏ':'l','ѕ':'s','ј':'j','ԁ':'d','һ':'h','ԛ':'q','ԝ':'w','ɡ':'g','ο':'o','ν':'v','α':'a','ι':'i','ƙ':'k','ո':'n','օ':'o'};
+const EXE=/\.(apk|xapk|exe|scr|msi|bat|cmd|ps1|vbs|js|jar|iso|img|lnk|dmg|pkg|zip|rar|7z)$/i;
+const EXE2=/\.(pdf|docx?|xlsx?|jpe?g|png|txt)\.(exe|scr|apk|js|bat|vbs|lnk|cmd)$/i;
+
+/* ---------- Helpers ---------- */
+function puny(input){ // RFC 3492 decoder
+ try{
+  const B=36,TMIN=1,TMAX=26,SKEW=38,DAMP=700;let n=128,i=0,bias=72;const out=[];
+  let b=input.lastIndexOf('-');if(b<0)b=0;
+  for(let j=0;j<b;j++)out.push(input.charCodeAt(j));
+  const adapt=(d,num,first)=>{d=first?Math.floor(d/DAMP):d>>1;d+=Math.floor(d/num);let k=0;while(d>(((B-TMIN)*TMAX)>>1)){d=Math.floor(d/(B-TMIN));k+=B}return k+Math.floor((B-TMIN+1)*d/(d+SKEW))};
+  for(let x=b>0?b+1:0;x<input.length;){
+   const oi=i;
+   for(let w=1,k=B;;k+=B){
+    if(x>=input.length)return null;
+    const c=input.charCodeAt(x++);
+    const dg=(c>=48&&c<58)?c-22:(c>=65&&c<91)?c-65:(c>=97&&c<123)?c-97:B;
+    if(dg>=B)return null;
+    i+=dg*w;const t=k<=bias?TMIN:k>=bias+TMAX?TMAX:k-bias;
+    if(dg<t)break;w*=B-t;
+   }
+   const len=out.length+1;bias=adapt(i-oi,len,oi===0);n+=Math.floor(i/len);i%=len;out.splice(i++,0,n);
+  }
+  return String.fromCodePoint(...out);
+ }catch(e){return null}
+}
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,i)=>i);
+ for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function fold(s){return [...s.toLowerCase()].map(c=>CYR[c]||c).join('')}
+function skel(s){return fold(s).replace(/rn/g,'m').replace(/vv/g,'w').replace(/cl/g,'d').replace(/[1i|!]/g,'l').replace(/0/g,'o').replace(/5|\$/g,'s').replace(/3/g,'e').replace(/4/g,'a')}
+function entropy(s){const f={};for(const c of s)f[c]=(f[c]||0)+1;return -Object.values(f).reduce((a,v)=>a+(v/s.length)*Math.log2(v/s.length),0)}
+function splitHost(labels){
+ if(labels.length<2)return{sub:[],label:labels[0]||'',tld:'',reg:labels.join('.')};
+ const n=(MULTI.has(labels.slice(-2).join('.'))&&labels.length>=3)?3:2;
+ return{sub:labels.slice(0,-n),label:labels[labels.length-n],tld:labels.slice(-(n-1)).join('.'),reg:labels.slice(-n).join('.')};
+}
+const isOff=(host,b)=>b.d.some(d=>host===d||host.endsWith('.'+d));
+
+/* ---------- Analyzer ---------- */
+function analyze(raw){
+ raw=raw.trim();const F=[];const add=(sev,pts,t,d)=>F.push({sev,pts,t,d});
+ const hasScheme=/^[a-z][a-z0-9+.-]*:/i.test(raw)&&!/^[a-z0-9.-]+:\d+(\/|$)/i.test(raw);
+ let u;try{u=new URL(hasScheme?raw:'http://'+raw)}catch(e){return{raw,error:'URL tidak valid, tidak bisa di-parse.'}}
+ const res={raw,findings:F};
+ if(!/^https?:$/.test(u.protocol)){
+  if(/^(javascript|data|vbscript):$/.test(u.protocol))add('high',70,'Skema berbahaya ('+u.protocol+')','Skema ini mengeksekusi kode atau menyuntik konten langsung di browser, bukan membuka situs.');
+  else add('med',15,'Skema non-web ('+u.protocol+')','Bukan http/https. Hati-hati kalau diklaim sebagai link biasa.');
+  return finish(res,null);
+ }
+ const host=u.hostname.replace(/\.$/,'');const labels=host.split('.');
+ const dec=labels.map(l=>l.startsWith('xn--')?(puny(l.slice(4))||l):l);
+ const P=splitHost(labels);const Pd=splitHost(dec);
+ const regLabelFold=fold(Pd.label);
+ const rawHostM=raw.match(/^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^@\/?#]*@)?([^\/?#:]+)/i);const rawHost=rawHostM?rawHostM[1]:host;
+ const path=(()=>{try{return decodeURIComponent(u.pathname).toLowerCase()}catch(e){return u.pathname.toLowerCase()}})();
+ const qs=(()=>{try{return decodeURIComponent(u.search).toLowerCase()}catch(e){return u.search.toLowerCase()}})();
+ const isIP=/^\d{1,3}(\.\d{1,3}){3}$/.test(host),isV6=host.startsWith('[');
+ let official=null;
+ for(const b of BRANDS)if(isOff(host,b)){official=b;break}
+ res.parts={u,P,official};res.host=host;
+
+ // protokol & port
+ if(u.protocol==='http:'&&hasScheme)add('low',8,'Tanpa HTTPS','Situs login/bayar modern wajib HTTPS. Tapi HTTPS bukan bukti aman, phishing juga banyak yang pakai.');
+ if(!hasScheme)add('info',0,'Skema tidak ditulis','Dianalisis sebagai http://');
+ if(u.port&&!['80','443'].includes(u.port))add('low',8,'Port non-standar :'+u.port,'Layanan resmi jarang pakai port aneh di halaman login.');
+ // userinfo
+ if(u.username||u.password){const lookDom=/\./.test(u.username);
+  add('high',lookDom?40:30,'Ada kredensial/@ di URL','Teks sebelum @ cuma "userinfo"; host asli adalah '+host+'.'+(lookDom?' Isinya sengaja dibikin mirip domain untuk menipu mata.':''));}
+ // IP
+ if(isIP||isV6){add('high',30,'Host berupa alamat IP','Layanan resmi hampir tidak pernah pakai IP langsung di link.');
+  if(isIP&&rawHost!==host)add('high',10,'IP disamarkan','Format penulisan ('+rawHost+') berbeda dari IP aslinya ('+host+'): teknik obfuscation.');
+  if(isIP&&/^(10\.|192\.168\.|127\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host))add('info',0,'IP privat/lokal','Mengarah ke jaringan internal, bukan internet publik.');}
+ // IDN
+ if(labels.some(l=>l.startsWith('xn--'))){
+  add('high',25,'Punycode/IDN terdeteksi','Host aslinya "'+dec.join('.')+'". Domain IDN sering dipakai buat meniru huruf Latin.');
+  if(dec.some(l=>/[a-z]/i.test(l)&&/[\u0370-\u03FF\u0400-\u04FF\u0530-\u058F]/.test(l)))add('high',20,'Campuran aksara','Satu label campur huruf Latin dengan Cyrillic/Yunani/Armenia: ciri homograph attack.');}
+ if(!official){
+  // shortener
+  if(SHORT.has(P.reg))add('med',15,'URL shortener','Tujuan akhir disembunyikan. Expand dulu lewat tool aman (mis. urlscan.io) sebelum dibuka.');
+  // free hosting
+  const fh=FREEHOST.find(h=>host===h||host.endsWith('.'+h));
+  if(fh&&!SHORT.has(P.reg))add('med',12,'Hosting/subdomain gratis ('+fh+')','Platform ini sah, tapi sering disalahgunakan. Brand beneran jarang jualan di sini.');
+  // TLD
+  if(TLD_HI.has(P.tld))add('med',18,'TLD berisiko tinggi (.'+P.tld+')','TLD murah/gratis ini dominan di laporan phishing dan spam.');
+  else if(TLD_MID.has(P.tld))add('low',8,'TLD berisiko sedang (.'+P.tld+')','Murah dan sering dipakai situs sekali pakai.');
+  // struktur host
+  if(P.sub.length>=5)add('high',20,'Subdomain sangat berlapis ('+P.sub.length+')','Dipakai buat mendorong domain asli keluar dari pandangan.');
+  else if(P.sub.length>=3)add('med',12,'Subdomain berlapis ('+P.sub.length+')','Nama brand di depan sering cuma kamuflase.');
+  const idn=P.label.startsWith('xn--');const hy=idn?0:(P.label.match(/-/g)||[]).length;
+  if(hy>=2)add('med',10,'Banyak tanda hubung di domain ('+hy+')','Pola khas domain rakitan: brand-verifikasi-akun.');
+  const dg=idn?0:(P.label.match(/\d/g)||[]).length;
+  if(!isIP&&!idn&&P.label.length>=5&&dg/P.label.length>0.3)add('low',8,'Domain penuh angka','Rasio digit tinggi pada nama domain.');
+  if(!isIP&&!idn&&P.label.length>=14&&entropy(P.label)>3.5)add('low',10,'Nama domain terlihat acak','Entropi tinggi ('+entropy(P.label).toFixed(2)+'), mirip domain hasil generator (DGA).');
+  if(host.length>40)add('low',6,'Host sangat panjang ('+host.length+' karakter)','Host panjang menyulitkan korban melihat domain aslinya.');
+  // keyword
+  const kh=KW.filter(k=>Pd.label.includes(k)||Pd.sub.join('.').includes(k)),kp=KW.filter(k=>(path+qs).includes(k));
+  if(kh.length)add('med',Math.min(20,6*kh.length),'Kata jebakan di host: '+kh.slice(0,4).join(', '),'Domain yang menyelipkan kata login/verifikasi/klaim biasanya buatan penyerang.');
+  if(kp.length)add('low',Math.min(12,3*kp.length),'Kata jebakan di path: '+kp.slice(0,4).join(', '),'Path memancing aksi (login, OTP, klaim hadiah).');
+  // brand
+  let best=null;
+  for(const b of BRANDS){
+   const toks=[regLabelFold,...regLabelFold.split('-')].filter(Boolean);let h=null;
+   const set=(pts,t,d)=>{if(!h||pts>h.pts)h={b,pts,t,d}};
+   if(toks.includes(b.k))set(36,'Mencatut nama brand '+b.n,'Domain "'+P.reg+'" memakai kata "'+b.k+'" padahal bukan domain resmi (resmi: '+b.d[0]+').');
+   else if(b.k.length>=5&&regLabelFold.includes(b.k))set(34,'Domain memuat nama brand '+b.n,'"'+P.reg+'" mengandung "'+b.k+'" tapi bukan domain resmi (resmi: '+b.d[0]+').');
+   if(!toks.includes(b.k)&&toks.some(t=>AFF.some(a=>t===a+b.k||t===b.k+a)))set(34,'Domain menempel nama brand '+b.n,'"'+P.reg+'" menempelkan "'+b.k+'" dengan kata tambahan, padahal bukan domain resmi (resmi: '+b.d[0]+').');
+   if(!toks.includes(b.k)&&toks.some(t=>skel(t)===skel(b.k)))set(42,'Homoglyph '+b.n,'Karakter dalam "'+P.label+'" dipelesetkan agar terbaca seperti "'+b.k+'" (mis. 1/l, 0/o, rn/m, Cyrillic).');
+   if(b.k.length>=5)for(const t of toks){if(t.length>=4&&t!==b.k&&lev(t,b.k)<=(b.k.length>=7?2:1)){set(38,'Typosquatting '+b.n,'"'+t+'" hanya beda '+lev(t,b.k)+' huruf dari "'+b.k+'".');break}}
+   if(Pd.sub.some(s=>fold(s).split('-').includes(b.k)||(b.k.length>=5&&fold(s).includes(b.k))))set(36,'Brand '+b.n+' di subdomain','Brand ditaruh di depan, domain aslinya "'+P.reg+'" (bukan milik '+b.n+').');
+   if(h&&(!best||h.pts>best.pts))best=h;
+  }
+  if(best){add('high',best.pts,best.t,best.d);
+   if(new RegExp('(^|[^a-z])'+best.b.k+'([^a-z]|$)').test(path+qs))add('med',12,'Nama brand juga ada di path','Path ikut mencatut '+best.b.n+' supaya terlihat meyakinkan.');}
+  else{const pb=BRANDS.find(b=>b.k.length>=3&&new RegExp('(^|[^a-z])'+b.k+'([^a-z]|$)').test(path));
+   if(pb)add('med',12,'Nama brand di path ('+pb.n+')','Host tidak ada hubungan dengan '+pb.n+', tapi path menyebutnya.');}
+ }else add('ok',0,'Domain resmi '+official.n,'Host cocok dengan daftar domain resmi internal ('+host+'). Tetap pastikan lewat sumber tepercaya.');
+ // path / file
+ const file=path.split('/').pop();
+ if(EXE.test(file)){const apk=/\.x?apk$/.test(file);add('high',apk?35:25,'File unduhan berbahaya (.'+file.split('.').pop()+')',apk?'Link yang langsung mengunduh .apk adalah modus malware di Indonesia (undangan nikah, resi paket, tagihan).':'Ekstensi eksekusi/arsip pada link yang mengaku halaman biasa.');}
+ if(EXE2.test(file))add('high',15,'Ekstensi ganda','"'+file+'" menyamar sebagai dokumen/gambar padahal executable.');
+ if(/[?&](url|redirect|redirect_uri|next|return|returnurl|goto|continue|dest|link)=https?(:|%3a)/i.test(u.search))add('med',10,'Parameter redirect ke URL lain','Bisa jadi open-redirect yang dimanfaatkan penyerang di domain tepercaya.');
+ else if(/https?:\/\//i.test(path+u.search))add('low',8,'URL kedua tertanam di path/query','Pola umum untuk menyamarkan tujuan.');
+ const pct=(u.href.match(/%[0-9a-f]{2}/gi)||[]).length;
+ if(/%40|%00|%2e%2e/i.test(raw))add('high',10,'Encoding mencurigakan','Ada %40 (@), %00 atau %2e%2e (path traversal) di URL.');
+ else if(pct>=6)add('low',6,'Banyak percent-encoding ('+pct+')','Dipakai buat menyembunyikan isi URL dari mata dan filter.');
+ if(u.href.length>200)add('low',12,'URL sangat panjang ('+u.href.length+')','');
+ else if(u.href.length>100)add('low',6,'URL panjang ('+u.href.length+')','');
+ return finish(res,official);
+}
+function finish(res,official){
+ const F=res.findings;F.sort((a,b)=>b.pts-a.pts);
+ let s=Math.min(100,F.reduce((a,f)=>a+f.pts,0));
+ if(official&&s<15)s=0;
+ res.score=s;
+ res.verdict=official&&s===0?{c:'ok',t:'Domain resmi'}:s<15?{c:'low',t:'Rendah'}:s<40?{c:'warn',t:'Waspada'}:s<70?{c:'bad',t:'Tinggi'}:{c:'crit',t:'Kritis'};
+ res.defang=res.raw.replace(/^http/i,'hxxp').replace(/\./g,'[.]');
+ return res;
+}
+
+/* ---------- UI ---------- */
+let LAST=[];
+const col=c=>({ok:'--ok',low:'--ok',warn:'--warn',bad:'--bad',crit:'--crit'}[c]);
+function anat(r){
+ if(!r.parts)return'<div class="anat">'+esc(r.raw)+'</div>';
+ const {u,P}=r.parts;const sub=P.sub.length?P.sub.join('.')+'.':'';
+ const ip=!P.reg.includes('.')||/^[\d.]+$/.test(r.host)||r.host.startsWith('[');
+ const hostHtml=ip?'<span class="r">'+esc(r.host)+'</span>':'<span class="d">'+esc(sub)+'</span><span class="r">'+esc(P.reg)+'</span>';
+ return '<div class="anat"><span class="s">'+esc(u.protocol)+'//</span>'+((u.username||u.password)?'<span class="x">'+esc(u.username+(u.password?':'+u.password:''))+'@</span>':'')+hostHtml+(u.port?'<span class="x">:'+esc(u.port)+'</span>':'')+'<span class="p">'+esc(u.pathname+u.search+u.hash)+'</span></div><p class="leg">Bagian bergaris bawah adalah domain yang benar-benar menentukan siapa pemilik situs. Yang abu-abu di depannya bebas diisi siapa saja.</p>';
+}
+function card(r,open){
+ if(r.error)return'<details><summary><span class="tag t-warn">Error</span><span class="u">'+esc(r.raw)+'</span></summary><div class="err">'+esc(r.error)+'</div></details>';
+ const c=col(r.verdict.c);
+ const fl=r.findings.map(f=>'<li><span class="pts" style="color:var(--'+(f.sev==='high'?'crit':f.sev==='med'?'bad':f.sev==='ok'?'ok':'mute')+')">'+(f.pts?'+'+f.pts:'·')+'</span><div><div class="ft">'+esc(f.t)+'</div>'+(f.d?'<div class="fd">'+esc(f.d)+'</div>':'')+'</div></li>').join('')||'<li><span class="pts">·</span><div class="fd">Tidak ada indikator mencurigakan yang terdeteksi.</div></li>';
+ return '<details'+(open?' open':'')+'><summary><span class="tag t-'+r.verdict.c+'">'+r.verdict.t+'</span><span class="u">'+esc(r.raw)+'</span><span class="sc" style="color:var('+c+')">'+r.score+'</span></summary><div class="body">'+anat(r)+'<div class="gauge" role="img" aria-label="Skor risiko '+r.score+' dari 100"><i style="width:'+r.score+'%;background:var('+c+')"></i></div><ul class="f">'+fl+'</ul><div class="ioc"><span>IOC (defanged):</span><code>'+esc(r.defang)+'</code><button class="chip" data-copy="'+esc(r.defang)+'">Salin</button></div></div></details>';
+}
+function run(){
+ const lines=$('#in').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).slice(0,200);
+ LAST=lines.map(analyze);
+ const cnt={};LAST.forEach(r=>{const k=r.error?'Error':r.verdict.t;cnt[k]=(cnt[k]||0)+1});
+ $('#sum').innerHTML=LAST.length?'<strong>'+LAST.length+' URL dianalisis</strong>'+Object.entries(cnt).map(([k,v])=>'<span class="tag">'+esc(k)+': '+v+'</span>').join(''):'';
+ $('#out').innerHTML=LAST.map((r,i)=>card(r,LAST.length===1||i===0&&LAST.length<=3)).join('');
+}
+function dl(name,type,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+const flat=r=>({url_defanged:r.defang||'',score:r.error?'':r.score,verdict:r.error?'error':r.verdict.t,findings:(r.findings||[]).filter(f=>f.pts).map(f=>f.t+' (+'+f.pts+')').join(' | ')});
+$('#go').onclick=run;
+$('#clr').onclick=()=>{$('#in').value='';LAST=[];$('#out').innerHTML='';$('#sum').innerHTML=''};
+$('#ej').onclick=()=>LAST.length&&dl('phishscope.json','application/json',JSON.stringify(LAST.map(flat),null,2));
+$('#ec').onclick=()=>{if(!LAST.length)return;const q=v=>'"'+String(v).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"';
+ const rows=LAST.map(flat);dl('phishscope.csv','text/csv',['url_defanged,score,verdict,findings',...rows.map(o=>Object.values(o).map(q).join(','))].join('\n'))};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b)navigator.clipboard&&navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent='Tersalin';setTimeout(()=>b.textContent='Salin',1200)})});
+$('#in').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))run()});
+const EX=['https://klikbca.com/login','http://klikbca-verifikasi.xyz/login','https://bca.co.id.secure-update.top/otp','https://paypa1.com/signin','https://xn--80ak6aa92e.com','https://bit.ly/3xYzAbC','http://192.168.1.5:8080/undangan-nikah.apk','https://cek-resi-jnt.top/paket-tertahan','https://login.microsoft.com@evil-host.click/','https://shopee.co.id.promo-undian.cfd/klaim?redirect=https://x.y'];
+$('#ex').innerHTML=EX.map(x=>'<button class="chip" data-ex="'+esc(x)+'">'+esc(x.length>34?x.slice(0,32)+'…':x)+'</button>').join('');
+$('#ex').onclick=e=>{const b=e.target.closest('[data-ex]');if(b){$('#in').value=b.dataset.ex;run()}};
+</script>
+</body>
+</html>
